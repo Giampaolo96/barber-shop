@@ -25,7 +25,7 @@
 | 8j | completata | 2026-10-31 | Vedi "Fetta 8j" sotto; una decisione aperta sui test (punto 1 dei problemi aperti) |
 | 8k | completata | 2026-11-11 | Vedi "Fetta 8k" sotto; migliorie della review sul branch `fetta-8k-rifiniture` (da mergiare prima della 9b) |
 | 9a | completata | 2026-10-11 | Vedi "Fetta 9a" sotto |
-| 9b | completata | 2026-11-23 | Vedi "Fetta 9b" sotto; branch `fetta-9b`, 3 migrazioni da applicare con `db push` prima del deploy |
+| 9b | rilasciata | 2026-11-24 | Vedi "Fetta 9b" sotto; PR #20, migrazioni applicate con `db push` il 2026-11-23, deploy il 2026-11-24 |
 | 9c | da fare | | Account dello staff: invito, password, eliminazione, TOTP admin (dipende da SPEC §13.9 e dalla fetta 7). Include: eliminazione fatta dall'admin che cancella anche `login_code_attempts` dell'email (oggi la pulizia c'è solo quando si elimina il cliente, ADR 016) |
 
 Audit del 30 ottobre: vedi "Audit del 30 ottobre: pianificazione" in fondo.
@@ -1558,7 +1558,7 @@ Critica sugli screenshot con `references/critique.md`: l'inspector non apre le p
 
 ## Fetta 9b – Privacy e account del cliente
 
-**Stato**: completata il 2026-11-23 sul branch `fetta-9b` (da `origin/main` `dd8b47e`, dopo la PR #19; test di accettazione in `d29fcfe`). Non pushata, migrazioni non applicate a Supabase cloud. Decisioni in ADR 016.
+**Stato**: completata il 2026-11-23 sul branch `fetta-9b` (da `origin/main` `dd8b47e`, dopo la PR #19; test di accettazione in `d29fcfe`). Rilasciata: PR #20, migrazioni applicate a Supabase cloud con `db push` il 2026-11-23, deploy il 2026-11-24. Decisioni in ADR 016.
 
 **Fatto**
 - SPEC: §11 divisa in 9b (clienti) e 9c (staff); §3.1, §5.4, §8 aggiornate; domanda §13.10 sul cliente bloccato che si elimina.
