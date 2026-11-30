@@ -427,6 +427,7 @@ export const it = {
       bioLabel: "Bio breve",
       activeLabel: "Attivo",
       servicesLabel: "Servizi abilitati",
+      servicesNotSaved: "Barbiere creato, ma i servizi abilitati non sono stati salvati: selezionali e salva di nuovo",
       noServices: "Nessun servizio nel catalogo.",
       hours: "Orari settimanali",
       timeOff: "Assenze",
@@ -686,6 +687,7 @@ export const it = {
       detail: {
         saveNote: "Salva nota",
         created: "Prenotazione creata.",
+        createdNoteFailed: "Prenotazione creata, ma la nota non è stata salvata: aggiungila qui sotto",
         backToCalendar: "Torna al calendario",
         when: "Quando",
         barber: "Barbiere",

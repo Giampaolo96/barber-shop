@@ -21,6 +21,8 @@ export type BarberRowState = { status: "idle" | "ok" | "has_bookings" | "error" 
 export type HoursState = { status: "idle" | "saved" | "invalid" | "overlap" | "error" };
 
 const BARBERS_PATH = "/admin/barbieri";
+/** Parametro della scheda quando i servizi di un barbiere nuovo non si sono salvati (fetta 8i, letto da barbieri/[id]). */
+const SERVICES_ERROR_PARAM = "servizi";
 const FOREIGN_KEY_VIOLATION = "23503";
 const EXCLUSION_VIOLATION = "23P01";
 
@@ -101,10 +103,12 @@ export async function saveBarber(
     if (error || updated.length !== 1) return { status: "error" };
   }
 
-  if (!(await syncBarberServices(supabase, id, barber.serviceIds))) return { status: "error" };
+  const servicesSaved = await syncBarberServices(supabase, id, barber.serviceIds);
+  // Scheda nuova già creata: si va comunque alla scheda, così un nuovo invio non ne crea un'altra.
+  if (!servicesSaved && target.data.id) return { status: "error" };
   revalidatePath(BARBERS_PATH, "layout");
 
-  if (!target.data.id) redirect(`${BARBERS_PATH}/${id}`);
+  if (!target.data.id) redirect(`${BARBERS_PATH}/${id}${servicesSaved ? "" : `?${SERVICES_ERROR_PARAM}=errore`}`);
   const futureBookings = barber.isActive ? 0 : await countFutureConfirmed(supabase, "barber_id", id);
   return { status: "saved", futureBookings };
 }

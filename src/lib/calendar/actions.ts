@@ -14,7 +14,7 @@ import { exactLocalDateTimeToUtc } from "@/lib/domain/local-time";
 import { bookingUpdateValues, editNeedsWarnings, unchangedStart, usesInactiveChoice } from "./edit";
 import { type CalendarErrorCode, calendarErrorCode } from "./errors";
 import { canDrag, canDropOn } from "./move";
-import { bookingDetailPath, CREATED_PARAM } from "./paths";
+import { bookingDetailPath, CREATED_PARAM, NOTE_ERROR_PARAM } from "./paths";
 import { getCalendarSettings, slotWarnings } from "./queries";
 import {
   bookingStatusSchema,
@@ -101,6 +101,7 @@ export async function createManualBooking(
 
   const supabase = await createClient();
   let bookingId: string;
+  let noteFailed = false;
   try {
     // Il barbiere crea solo per sé (SPEC §2); la RLS lo impone comunque.
     if (user.role !== "admin" && (await getOwnBarberId(supabase)) !== input.barberId) {
@@ -156,11 +157,14 @@ export async function createManualBooking(
     bookingId = created.id;
 
     if (input.staffNote) {
-      // La prenotazione esiste già: se la nota non si salva, lo staff la reinserisce dal dettaglio.
+      // La prenotazione esiste già: se la nota non si salva, il dettaglio chiede di reinserirla.
       const { error: noteError } = await supabase
         .from("booking_staff_notes")
         .insert({ booking_id: bookingId, note: input.staffNote });
-      if (noteError) console.error("createManualBooking: nota staff non salvata", noteError.code);
+      if (noteError) {
+        console.error("createManualBooking: nota staff non salvata", noteError.code);
+        noteFailed = true;
+      }
     }
   } catch (error) {
     console.error("createManualBooking", error);
@@ -168,7 +172,8 @@ export async function createManualBooking(
   }
 
   revalidatePath(CALENDAR_AREA, "layout");
-  redirect(`${bookingDetailPath(bookingId)}?${CREATED_PARAM}=1`);
+  const noteParam = noteFailed ? `&${NOTE_ERROR_PARAM}=errore` : "";
+  redirect(`${bookingDetailPath(bookingId)}?${CREATED_PARAM}=1${noteParam}`);
 }
 
 /** Spostamento e modifica (SPEC §6.3): solo l'admin. */
@@ -207,10 +212,20 @@ export async function updateBooking(
       time: kept ? "00:00" : text(formData, "time"),
       durationMin: text(formData, "durationMin"),
       price: text(formData, "price"),
+      expectedBarberId: text(formData, "expectedBarberId"),
+      expectedStartsAt: text(formData, "expectedStartsAt"),
       confirmedWarnings: confirmedWarnings(formData),
     });
     if (!parsed.success) return { status: "invalid", values };
     const input = parsed.data;
+    // Spostata dopo l'apertura del modulo (fetta 8i): confronto fra istanti, non fra stringhe.
+    // Shortcut: conta solo la posizione, bookings non ha una colonna aggiornata a ogni modifica.
+    if (
+      existing.barber_id !== input.expectedBarberId ||
+      new Date(existing.starts_at).getTime() !== new Date(input.expectedStartsAt).getTime()
+    ) {
+      return { status: "stale", values };
+    }
 
     const startsAt = kept ?? exactLocalDateTimeToUtc(input.date, input.time, timezone);
     if (!startsAt) return { status: "invalid_time", values };
@@ -255,9 +270,12 @@ export async function updateBooking(
       .from("bookings")
       .update(bookingUpdateValues({ serviceId: existing.service_id }, { ...input, startsAt }))
       .eq("id", input.id)
+      .eq("barber_id", existing.barber_id)
+      .eq("starts_at", existing.starts_at)
       .select("id");
     if (error) return { status: calendarErrorCode(error), values };
-    if (updated.length !== 1) return { status: "forbidden", values };
+    // La riga è leggibile (letta sopra): 0 righe vuol dire spostata fra lettura e scrittura.
+    if (updated.length !== 1) return { status: "stale", values };
   } catch (error) {
     console.error("updateBooking", error);
     return { status: "error", values };

@@ -14,7 +14,7 @@ import { requireRole } from "@/lib/auth/current-user";
 import { formatDateTime, formatDayLabel, formatTime } from "@/lib/booking/format";
 import { changeBookingStatus } from "@/lib/calendar/actions";
 import { canDrag } from "@/lib/calendar/move";
-import { CREATED_PARAM } from "@/lib/calendar/paths";
+import { CREATED_PARAM, NOTE_ERROR_PARAM } from "@/lib/calendar/paths";
 import { getBarbers, getBookingDetail, getCalendarSettings, getServices } from "@/lib/calendar/queries";
 import { allowedTransitions, type BookingStatus } from "@/lib/calendar/transitions";
 import { calendarHref } from "@/lib/calendar/view";
@@ -70,7 +70,9 @@ export default async function BookingDetailPage({
       now,
       isOwn: (await getOwnBarberId(supabase)) === booking.barberId,
     });
-  const created = (await searchParams)[CREATED_PARAM] === "1";
+  const query = await searchParams;
+  const created = query[CREATED_PARAM] === "1";
+  const noteFailed = created && query[NOTE_ERROR_PARAM] === "errore";
   const date = localDateOf(booking.startsAt, timezone);
 
   // Nel modulo dell'admin restano scelti barbiere e servizio attuali anche se disattivati.
@@ -110,10 +112,16 @@ export default async function BookingDetailPage({
       <h1 className="font-display text-4xl leading-tight first-letter:uppercase">
         {formatDayLabel(date)}, {formatTime(booking.startsAt, timezone)}, {booking.customerName}
       </h1>
-      {created && (
-        <p role="status" className="text-sm font-medium">
-          {t.detail.created}
+      {noteFailed ? (
+        <p role="alert" className="text-sm font-medium">
+          {t.detail.createdNoteFailed}
         </p>
+      ) : (
+        created && (
+          <p role="status" className="text-sm font-medium">
+            {t.detail.created}
+          </p>
+        )
       )}
 
       <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2 lg:items-start">
@@ -183,6 +191,8 @@ export default async function BookingDetailPage({
             time: formatInTimeZone(booking.startsAt, timezone, "HH:mm"),
             durationMin: String(booking.durationMin),
             price: centsToInput(booking.priceCents),
+            expectedBarberId: booking.barberId,
+            expectedStartsAt: booking.startsAt.toISOString(),
           }}
         />
       )}

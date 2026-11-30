@@ -21,6 +21,9 @@ export type EditBookingValues = {
   time: string;
   durationMin: string;
   price: string;
+  /** Posizione letta all'apertura (fetta 8i): sempre dal server, mai dai valori inviati. */
+  expectedBarberId: string;
+  expectedStartsAt: string;
 };
 
 /**
@@ -52,6 +55,8 @@ export function EditBookingForm({
         {t.title}
       </h2>
       <input type="hidden" name="id" value={defaults.id} />
+      <input type="hidden" name="expectedBarberId" value={defaults.expectedBarberId} />
+      <input type="hidden" name="expectedStartsAt" value={defaults.expectedStartsAt} />
       <SlotFields
         idPrefix="edit"
         barbers={barbers}
