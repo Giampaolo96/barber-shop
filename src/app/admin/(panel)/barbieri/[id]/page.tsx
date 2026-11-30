@@ -10,9 +10,16 @@ import { requireRole } from "@/lib/auth/current-user";
 import { barberPhotoUrl } from "@/lib/barbers/photo";
 import { createClient } from "@/lib/db/server";
 
-export default async function BarberCardPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BarberCardPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireRole(["admin"]);
   const { id } = await params;
+  const servicesError = (await searchParams).servizi === "errore";
   if (!isUuid(id)) notFound();
 
   const supabase = await createClient();
@@ -30,6 +37,10 @@ export default async function BarberCardPage({ params }: { params: Promise<{ id:
     if (result.error) throw new Error(`scheda barbiere non leggibile: ${result.error.code}`);
   }
 
+  // Barbiere appena creato i cui servizi non si sono salvati (saveBarber, fetta 8i): l'insert è
+  // unico, quindi l'avviso sparisce appena la scheda ha dei servizi salvati (review fetta 8i).
+  const enabledIds = (enabledResult.data ?? []).map((row) => row.service_id);
+  const servicesNotSaved = servicesError && enabledIds.length === 0;
   const accounts = accountsResult.data ?? [];
   const staff = staffResult.data ?? [];
   const profileId = accounts.find((row) => row.barber_id === id)?.profile_id ?? null;
@@ -44,6 +55,11 @@ export default async function BarberCardPage({ params }: { params: Promise<{ id:
         {it.admin.common.backToList}
       </Link>
       <h1 className="font-display text-4xl leading-tight">{it.admin.barbers.editTitle}</h1>
+      {servicesNotSaved && (
+        <p role="alert" className="text-sm font-medium">
+          {it.admin.barbers.servicesNotSaved}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Link href={`/admin/barbieri/${id}/orari`} className={link}>
           {it.admin.barbers.hours}
@@ -58,7 +74,7 @@ export default async function BarberCardPage({ params }: { params: Promise<{ id:
           displayName: barber.display_name,
           bio: barber.bio ?? "",
           isActive: barber.is_active,
-          serviceIds: (enabledResult.data ?? []).map((row) => row.service_id),
+          serviceIds: enabledIds,
         }}
         services={(servicesResult.data ?? []).map((service) => ({
           id: service.id,

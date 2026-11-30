@@ -327,6 +327,22 @@ export const createBooking = async (
   return rows[0]?.id ?? '';
 };
 
+/**
+ * Spostamento fatto da un'altra sessione (fetta 8i): cambia inizio e, se indicato, barbiere di
+ * una prenotazione via API come admin, e verifica che tocchi esattamente una riga.
+ */
+export const moveBookingViaApi = async (
+  api: AdminApi,
+  id: string,
+  values: { startsAt: string; barberId?: string },
+): Promise<void> => {
+  const rows = await api.patch<Array<{ id: string }>>(`/rest/v1/bookings?id=eq.${id}&select=id`, {
+    starts_at: values.startsAt,
+    ...(values.barberId === undefined ? {} : { barber_id: values.barberId }),
+  });
+  expect(rows, `spostamento via API della prenotazione ${id}`).toHaveLength(1);
+};
+
 export const bookingStatuses = async (api: AdminApi, ids: string[]): Promise<string[]> => {
   const rows = await api.get<Array<{ id: string; status: string }>>(
     `/rest/v1/bookings?select=id,status&id=in.(${ids.join(',')})&order=starts_at`,

@@ -37,7 +37,7 @@ npm run dev                    # avvio locale
 npm run lint                   # ESLint
 npm run typecheck              # tsc --noEmit
 npm test                       # Vitest
-npm run test:e2e               # Playwright sulla build di produzione (next build && next start), come la CI: è il gate
+npm run test:e2e               # Playwright sulla build di produzione (next build && next start), come la CI: è il gate. In locale 2 worker, in CI il default
 npm run test:e2e:dev           # Playwright sul dev server, per lo sviluppo (riusa un `npm run dev` già avviato)
 npx supabase start             # DB locale (Docker Desktop)
 npx supabase db reset          # riapplica migrazioni + seed

@@ -9,6 +9,7 @@ import { it } from "@/i18n/it";
 import { saveBarber } from "@/lib/admin/barber-actions";
 import type { BarberFormState } from "@/lib/admin/barber-actions";
 import { textareaClass } from "@/components/ui/field";
+import { useDropQueryOnSave } from "@/components/admin/use-drop-query-on-save";
 
 export type BarberFormValues = {
   id: string | null;
@@ -24,6 +25,8 @@ const initialState: BarberFormState = { status: "idle" };
 
 export function BarberForm({ values, services }: { values: BarberFormValues; services: ServiceOption[] }) {
   const [state, formAction, pending] = useActionState(saveBarber, initialState);
+  // Parametro di saveBarber per i servizi non salvati di una scheda nuova (fetta 8i).
+  useDropQueryOnSave(state.status === "saved", state, "servizi");
   const t = it.admin.barbers;
 
   return (

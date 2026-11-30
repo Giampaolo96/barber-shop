@@ -21,18 +21,18 @@
 | 8f | completata | 2026-10-25 | Vedi "Fetta 8f" sotto; manca la prova su iPhone |
 | 8g | completata | 2026-10-30 | Vedi "Fetta 8g" sotto; scorrimento invariato (deciso su iPhone); punto 6 dell'audit chiuso il 2026-10-30 |
 | 8h | completata | 2026-11-09 | Vedi "Fetta 8h" sotto; da rilasciare (prima `db push`, poi deploy); un e2e della 8j instabile sul branch (punto 1 dei problemi aperti) |
-| 8i | da fare | | Correzioni admin: punti 5, 8 e 9 dell'audit |
+| 8i | completata | 2026-11-30 | Vedi "Fetta 8i" sotto; branch `fetta-8i`, nessuna migrazione |
 | 8j | completata | 2026-10-31 | Vedi "Fetta 8j" sotto; una decisione aperta sui test (punto 1 dei problemi aperti) |
 | 8k | completata | 2026-11-11 | Vedi "Fetta 8k" sotto; migliorie della review sul branch `fetta-8k-rifiniture` (da mergiare prima della 9b) |
 | 9a | completata | 2026-10-11 | Vedi "Fetta 9a" sotto |
-| 9b | completata | 2026-11-23 | Vedi "Fetta 9b" sotto; branch `fetta-9b`, 3 migrazioni da applicare con `db push` prima del deploy |
+| 9b | rilasciata | 2026-11-24 | Vedi "Fetta 9b" sotto; PR #20, migrazioni applicate con `db push` il 2026-11-23, deploy il 2026-11-24 |
 | 9c | da fare | | Account dello staff: invito, password, eliminazione, TOTP admin (dipende da SPEC §13.9 e dalla fetta 7). Include: eliminazione fatta dall'admin che cancella anche `login_code_attempts` dell'email (oggi la pulizia c'è solo quando si elimina il cliente, ADR 016) |
 
 Audit del 30 ottobre: vedi "Audit del 30 ottobre: pianificazione" in fondo.
 
 ## Problemi aperti dei test
 1. Restano 7 generatori di date casuali negli e2e, da passare a `testDate()`: `admin-calendar-move-autoscroll`, `admin-calendar-week-closed-days`, `admin-polish-8j`, `admin-settings`, `admin-stats`, `admin-stats-axes`, `admin-stats-default-grouping`. Visto nella 9b (2026-11-23): `admin-calendar-move-autoscroll` è fallito una volta perché `admin-calendar-move` aveva prenotato Luca alle 10:00 nello stesso giorno casuale (2033-01-19).
-2. I giri e2e locali sono passati da circa 3 a circa 5 minuti, con timeout sotto carico. Da misurare dopo un `db reset`, con meno worker, confrontando Next 16.4.3 e 16.4.6.
+2. ~~I giri e2e locali sono passati da circa 3 a circa 5 minuti, con timeout sotto carico~~: chiuso il 2026-11-30 (fetta 8i) con `workers: 2` in locale (`playwright.config.ts`; la CI resta col default). Misure sulla build di produzione, 215 test: con un quarto dei core 1 giro verde in 3,2 min e 3 rossi in 5,6–6,1 min (anche dopo un `db reset`), ogni volta un test cliente diverso per un'attesa di 5 s (`booking-when.spec.ts:414` e `:219`, `booking-when-loading.spec.ts:415`; i primi due da soli 6/6); con 2 worker 2 giri su 2 verdi, 4,0 min ciascuno (build compresa). Il confronto fra Next 16.4.3 e 16.4.6 non è stato fatto.
 3. pgTAP `30_staff_password_session` (test 3) dipende dai clienti nel DB: dopo diversi giri e2e (252 clienti "E2E Cliente" rimasti dagli spec esistenti) i suoi due clienti escono dai primi 100 di `admin_customers(null, 100, 0)` e il test fallisce. Con un `db reset` torna verde. Da rendere indipendente (filtro per id invece del limite) oppure da pulire nel global-setup.
 
 Prerequisiti per l'uso reale (dominio, email, piani, privacy, proprietà degli account): checklist in `docs/GO-LIVE.md`, da completare con il titolare del negozio.
@@ -1558,7 +1558,7 @@ Critica sugli screenshot con `references/critique.md`: l'inspector non apre le p
 
 ## Fetta 9b – Privacy e account del cliente
 
-**Stato**: completata il 2026-11-23 sul branch `fetta-9b` (da `origin/main` `dd8b47e`, dopo la PR #19; test di accettazione in `d29fcfe`). Non pushata, migrazioni non applicate a Supabase cloud. Decisioni in ADR 016.
+**Stato**: completata il 2026-11-23 sul branch `fetta-9b` (da `origin/main` `dd8b47e`, dopo la PR #19; test di accettazione in `d29fcfe`). Rilasciata: PR #20, migrazioni applicate a Supabase cloud con `db push` il 2026-11-23, deploy il 2026-11-24. Decisioni in ADR 016.
 
 **Fatto**
 - SPEC: §11 divisa in 9b (clienti) e 9c (staff); §3.1, §5.4, §8 aggiornate; domanda §13.10 sul cliente bloccato che si elimina.
@@ -1584,3 +1584,23 @@ Critica sugli screenshot con `references/critique.md`: l'inspector non apre le p
 - Lasciata: doppia `getUser()` in `/profilo` per l'email. Per toglierla l'email andrebbe in `CurrentUser`, letto da proxy, layout e tutte le pagine: una chiamata ad Auth in più su una sola pagina non vale quel giro.
 - Review veloce delle correzioni: nessun bloccante; applicati i commenti (it.ts, JSDoc, eccezione a `requireRole` nel route handler e nell'ADR). Lasciati: messaggio che può riapparire tornando indietro alla home dalla cache del browser (solo estetico); cookie `secure` con `next start` su http://localhost, che Safari potrebbe rifiutare (solo prove manuali).
 - Verifiche: lint e typecheck ok; Vitest 2348/2348; pgTAP 1403/1403 dopo un `db reset` (prima 1402/1403: il test 3 di `30_staff_password_session` per i clienti rimasti dagli e2e, vedi Problemi aperti dei test); e2e della 9b con `--repeat-each=3` verdi (`privacy-version` con un worker: le ripetizioni in parallelo modificano insieme `shop_settings`); e2e completo sulla build di produzione 206/206.
+
+## Fetta 8i – Correzioni dell'area admin
+
+**Stato**: completata il 2026-11-30 sul branch `fetta-8i` (da `origin/main` `9f16cbe`, dopo la PR #20; test di accettazione in `4b7a75a`). Nessuna migrazione. Fonte: audit del 2026-10-30, punti 5, 8 e 9.
+
+**Fatto**
+- Punto 5: `updateBookingSchema` con `expectedBarberId` ed `expectedStartsAt` (istante con offset); il modulo di modifica li invia nascosti, presi dal server. `updateBooking` risponde `stale` se la posizione salvata è diversa da quella attesa (confronto fra istanti, prima degli avvisi) e filtra l'update su `barber_id` e `starts_at` letti: 0 righe → `stale` (prima `forbidden`). Dopo `stale` il modulo ricarica i dati e riparte da quelli del server.
+- Punto 8: nota interna non salvata dopo una manuale → redirect con `?creata=1&nota=errore` (`NOTE_ERROR_PARAM`), il dettaglio mostra `createdNoteFailed` al posto di "Prenotazione creata".
+- Punto 9: barbiere nuovo con i servizi non salvati → redirect comunque alla scheda con `?servizi=errore` e l'avviso `servicesNotSaved`; nella modifica di una scheda esistente resta l'errore.
+- Gli avvisi spariscono quando il problema è risolto (nota salvata, scheda con servizi) e dopo un salvataggio riuscito l'indirizzo perde il parametro (`useDropQueryOnSave`).
+- `moveBooking` filtra sulla posizione letta come `updateBooking` (stringhe lette dal database).
+- Helper e2e comune `moveBookingViaApi` (sessione admin via REST, un'altra sessione rispetto al browser).
+
+**Decisioni**
+- Controllo di concorrenza solo sulla posizione (barbiere e inizio): `bookings` non ha `updated_at`. **Limite**: una modifica concorrente di servizio, durata, prezzo o stato nella stessa posizione viene sovrascritta senza avviso. Per coprirla servirebbe una colonna aggiornata da trigger a ogni modifica (migrazione).
+- Lo stato cambiato nel frattempo non è `stale`: l'admin può modificare anche una prenotazione cancellata (verificato nel test su database).
+- Test esistente modificato con l'ok dell'utente: `calendar-schemas.test.ts`, solo i nuovi campi nel dato di prova (nota in testa).
+- Review veloce, punto 3 (modulo che dopo `stale` mostra i valori digitati se i dati del server non cambiano): non si presenta, perché React 19 riporta i campi ai valori predefiniti dopo l'azione del form. Il contatore proposto non è stato aggiunto (verificato: il test passa anche senza); il test resta in `admin-fixes-8i-review.spec.ts`.
+
+**Verifiche**: lint e typecheck ok; Vitest 2366/2366 (compreso `calendar-edit-stale-8i-db`, 7 casi); e2e sulla build di produzione con `--workers=2` 2 giri su 2 verdi, 215/215, 4,0 min ciascuno. Con i worker predefiniti 1 giro verde e 3 rossi per timeout in test cliente non toccati (vedi Problemi aperti dei test, punto 2). Review: nessun bloccante; migliorie M1–M4 e i tre casi della review veloce applicati (il terzo non serviva, vedi sopra), con i test in `tests/e2e/admin-fixes-8i-review.spec.ts`.

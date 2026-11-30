@@ -1,3 +1,7 @@
+// Modifica approvata dall'utente il 2026-11-30 (fetta 8i): solo i nuovi campi expectedBarberId ed
+// expectedStartsAt nel dato di prova `update`; nessuna asserzione esistente cambia. I casi nuovi
+// della fetta 8i sono nel describe "updateBookingSchema: posizione attesa (fetta 8i)".
+//
 // Test di accettazione – FETTA 6 (SPEC §11: "Calendario admin + prenotazioni manuali + cambi stato"),
 // schemi Zod delle server action del calendario.
 // Sezioni: SPEC §3.6 (stati, nota del cliente separata dalla nota staff, prezzo e durata solo
@@ -67,6 +71,8 @@ const update = {
   time: '11:05',
   durationMin: '45',
   price: '25,50',
+  expectedBarberId: BARBER,
+  expectedStartsAt: '2027-01-12T10:00:00.000Z',
 };
 
 const ok = (schema: Schema, input: unknown): Record<string, unknown> => {
@@ -203,6 +209,33 @@ describe('updateBookingSchema (SPEC §6.3, solo admin)', () => {
     const { updateBookingSchema } = await schemas();
     const data = ok(updateBookingSchema, { ...update, customerId: CUSTOMER, guestName: 'Altro', status: 'confirmed' });
     for (const key of ['customerId', 'guestName', 'status']) expect(data).not.toHaveProperty(key);
+  });
+});
+
+// Fetta 8i (audit punto 5, decisione A): la modifica porta la posizione letta all'apertura della
+// pagina, come lo spostamento (moveBookingFormSchema).
+describe('updateBookingSchema: posizione attesa (fetta 8i, SPEC §6.3)', () => {
+  test('expectedBarberId ed expectedStartsAt obbligatori', async () => {
+    const { updateBookingSchema } = await schemas();
+    ko(updateBookingSchema, { ...update, expectedBarberId: undefined });
+    ko(updateBookingSchema, { ...update, expectedStartsAt: undefined });
+    ko(updateBookingSchema, { ...update, expectedBarberId: '' });
+    ko(updateBookingSchema, { ...update, expectedStartsAt: '' });
+  });
+
+  test('expectedBarberId deve essere un uuid', async () => {
+    const { updateBookingSchema } = await schemas();
+    ko(updateBookingSchema, { ...update, expectedBarberId: 'luca' });
+    ko(updateBookingSchema, { ...update, expectedBarberId: '1' });
+  });
+
+  test('expectedStartsAt: istante ISO con offset obbligatorio', async () => {
+    const { updateBookingSchema } = await schemas();
+    ok(updateBookingSchema, { ...update, expectedStartsAt: '2027-01-12T11:00:00+01:00' });
+    ok(updateBookingSchema, { ...update, expectedStartsAt: '2027-01-12T10:00:00Z' });
+    ko(updateBookingSchema, { ...update, expectedStartsAt: '2027-01-12T10:00:00' });
+    ko(updateBookingSchema, { ...update, expectedStartsAt: '2027-01-12' });
+    ko(updateBookingSchema, { ...update, expectedStartsAt: '12/01/2027 10:00' });
   });
 });
 

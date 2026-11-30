@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,9 @@ export type EditBookingValues = {
   time: string;
   durationMin: string;
   price: string;
+  /** Posizione letta all'apertura (fetta 8i): sempre dal server, mai dai valori inviati. */
+  expectedBarberId: string;
+  expectedStartsAt: string;
 };
 
 /**
@@ -38,7 +42,13 @@ export function EditBookingForm({
   defaults: EditBookingValues;
 }) {
   const [state, formAction, pending] = useActionState(updateBooking, initialState);
-  const values: Record<string, string> = { ...defaults, ...state.values };
+  const router = useRouter();
+  const stale = state.status === "stale";
+  // Dopo "stale" il modulo riparte dai dati aggiornati, mai da quelli inviati (review fetta 8i).
+  useEffect(() => {
+    if (stale) router.refresh();
+  }, [stale, state, router]);
+  const values: Record<string, string> = stale ? { ...defaults } : { ...defaults, ...state.values };
 
   return (
     <form
@@ -52,6 +62,8 @@ export function EditBookingForm({
         {t.title}
       </h2>
       <input type="hidden" name="id" value={defaults.id} />
+      <input type="hidden" name="expectedBarberId" value={defaults.expectedBarberId} />
+      <input type="hidden" name="expectedStartsAt" value={defaults.expectedStartsAt} />
       <SlotFields
         idPrefix="edit"
         barbers={barbers}

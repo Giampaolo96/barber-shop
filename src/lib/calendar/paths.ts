@@ -4,6 +4,8 @@
 export const CALENDAR_PATH = "/admin/calendario";
 /** Parametro del dettaglio dopo la creazione di una manuale ("Prenotazione creata"). */
 export const CREATED_PARAM = "creata";
+/** Parametro del dettaglio quando la nota interna della manuale non si è salvata (valore "errore"). */
+export const NOTE_ERROR_PARAM = "nota";
 
 export const bookingDetailPath = (id: string): string => `${CALENDAR_PATH}/${id}`;
 

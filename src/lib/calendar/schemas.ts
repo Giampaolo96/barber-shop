@@ -29,6 +29,7 @@ const optionalNote = z
 const confirmedWarnings = z.array(z.enum(WARNING_CODES)).default([]);
 
 const slot = { barberId: z.uuid(), serviceId: z.uuid(), date, time, confirmedWarnings };
+const instant = z.iso.datetime({ offset: true });
 
 export const manualBookingSchema = z.discriminatedUnion("customerKind", [
   z.object({
@@ -58,6 +59,9 @@ export const updateBookingSchema = z
       .transform(Number)
       .pipe(z.number().int().min(CALENDAR_LIMITS.minDuration).max(CALENDAR_LIMITS.maxDuration)),
     price: z.string(),
+    // Posizione letta all'apertura del modulo (fetta 8i): una modifica non annulla uno spostamento.
+    expectedBarberId: z.uuid(),
+    expectedStartsAt: instant,
   })
   .transform(({ price, ...rest }, ctx) => {
     const priceCents = parseEuroToCents(price);
@@ -73,7 +77,6 @@ export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;
  * Spostamento dal calendario (fetta 6c): istanti ISO con offset, la posizione attesa serve a
  * rifiutare uno spostamento su dati cambiati nel frattempo. Durata e prezzo non passano mai.
  */
-const instant = z.iso.datetime({ offset: true });
 export const moveBookingSchema = z.object({
   id: z.uuid(),
   barberId: z.uuid(),
