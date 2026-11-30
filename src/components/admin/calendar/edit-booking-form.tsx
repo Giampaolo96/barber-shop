@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,7 +42,13 @@ export function EditBookingForm({
   defaults: EditBookingValues;
 }) {
   const [state, formAction, pending] = useActionState(updateBooking, initialState);
-  const values: Record<string, string> = { ...defaults, ...state.values };
+  const router = useRouter();
+  const stale = state.status === "stale";
+  // Dopo "stale" il modulo riparte dai dati aggiornati, mai da quelli inviati (review fetta 8i).
+  useEffect(() => {
+    if (stale) router.refresh();
+  }, [stale, state, router]);
+  const values: Record<string, string> = stale ? { ...defaults } : { ...defaults, ...state.values };
 
   return (
     <form

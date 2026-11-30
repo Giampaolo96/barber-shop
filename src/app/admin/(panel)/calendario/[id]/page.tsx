@@ -72,7 +72,8 @@ export default async function BookingDetailPage({
     });
   const query = await searchParams;
   const created = query[CREATED_PARAM] === "1";
-  const noteFailed = created && query[NOTE_ERROR_PARAM] === "errore";
+  // L'avviso sparisce appena la nota è stata salvata dal dettaglio (review fetta 8i).
+  const noteFailed = created && query[NOTE_ERROR_PARAM] === "errore" && booking.staffNote === null;
   const date = localDateOf(booking.startsAt, timezone);
 
   // Nel modulo dell'admin restano scelti barbiere e servizio attuali anche se disattivati.

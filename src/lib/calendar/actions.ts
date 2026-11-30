@@ -389,8 +389,8 @@ export async function moveBooking(input: unknown): Promise<MoveResult> {
       })
       .eq("id", move.id)
       .eq("status", "confirmed")
-      .eq("barber_id", before.barberId)
-      .eq("starts_at", before.startsAt.toISOString())
+      .eq("barber_id", existing.barber_id)
+      .eq("starts_at", existing.starts_at)
       .select("id");
     if (error) return { status: calendarErrorCode(error) };
     if (updated.length !== 1) return { status: "stale" };

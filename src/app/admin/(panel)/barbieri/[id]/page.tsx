@@ -19,8 +19,7 @@ export default async function BarberCardPage({
 }) {
   const user = await requireRole(["admin"]);
   const { id } = await params;
-  // Barbiere appena creato i cui servizi non si sono salvati (saveBarber, fetta 8i).
-  const servicesNotSaved = (await searchParams).servizi === "errore";
+  const servicesError = (await searchParams).servizi === "errore";
   if (!isUuid(id)) notFound();
 
   const supabase = await createClient();
@@ -38,6 +37,10 @@ export default async function BarberCardPage({
     if (result.error) throw new Error(`scheda barbiere non leggibile: ${result.error.code}`);
   }
 
+  // Barbiere appena creato i cui servizi non si sono salvati (saveBarber, fetta 8i): l'insert è
+  // unico, quindi l'avviso sparisce appena la scheda ha dei servizi salvati (review fetta 8i).
+  const enabledIds = (enabledResult.data ?? []).map((row) => row.service_id);
+  const servicesNotSaved = servicesError && enabledIds.length === 0;
   const accounts = accountsResult.data ?? [];
   const staff = staffResult.data ?? [];
   const profileId = accounts.find((row) => row.barber_id === id)?.profile_id ?? null;
@@ -71,7 +74,7 @@ export default async function BarberCardPage({
           displayName: barber.display_name,
           bio: barber.bio ?? "",
           isActive: barber.is_active,
-          serviceIds: (enabledResult.data ?? []).map((row) => row.service_id),
+          serviceIds: enabledIds,
         }}
         services={(servicesResult.data ?? []).map((service) => ({
           id: service.id,
