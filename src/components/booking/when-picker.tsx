@@ -853,8 +853,9 @@ function BarberColumn({
           // relative: anche i testi sr-only (assoluti) restano dentro la colonna che scorre.
           // scroll-pb-10: un orario raggiunto da tastiera non finisce sotto la sfumatura in fondo.
           // overflow-x-hidden: di lato scorre solo la fila; overscroll contain: il gesto verticale
-          // resta alla colonna (su iOS non passa alla pagina).
-          className="relative flex scroll-pb-10 flex-col gap-control overflow-x-hidden py-2 tall:min-h-0 tall:flex-1 tall:overflow-y-auto tall:overscroll-contain"
+          // resta alla colonna (su iOS non passa alla pagina). scrollbar-none: altri orari sotto li
+          // segnala la sfumatura in fondo, non la barra.
+          className="relative flex scroll-pb-10 flex-col gap-control overflow-x-hidden py-2 scrollbar-none tall:min-h-0 tall:flex-1 tall:overflow-y-auto tall:overscroll-contain"
         >
           {entry?.status === "error" ? (
             <p className="text-xs text-muted-foreground">{t.dayError}</p>

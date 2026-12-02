@@ -104,6 +104,7 @@ Il nero profondo richiama il negozio di sera: neon bianchi (al massimo con una l
 - Niente ombre morbide, né sulle card né sui pulsanti. Eccezione: i bagliori del tema, solo attraverso le classi e i token di "Luce e vetro" (mai un'ombra scritta in un componente).
 - Niente maiuscoletto né tutto maiuscolo sulle etichette.
 - Niente card tutte uguali con angoli arrotondati: angoli vivi, bordi da 1 px. Unica eccezione, solo nel tema neon: le caselle di orari e giorni di "Quando?" (`--radius-control`); pannelli, biglietto, "Primo libero" e pulsanti grandi restano ad angoli vivi.
+- Niente barre di scorrimento verticali nelle colonne di "Quando?" (`scrollbar-none`): lo scorrimento resta uguale e a segnalare altri orari sotto è solo la sfumatura in fondo.
 - Niente separatori "·" tra metadati, niente "→" aggiunte ai pulsanti.
 - Niente colori della palette Tailwind (`emerald-*`, `amber-*`…) né opacità per il testo secondario: si usano i token.
 - Il nome del negozio non si scrive nel codice: viene da `shop_settings` (in testata la prima parola in grande, il resto sotto, `splitShopName`).

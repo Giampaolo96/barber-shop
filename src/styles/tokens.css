@@ -131,6 +131,14 @@
   -webkit-backdrop-filter: var(--sticky-bar-filter);
 }
 
+/* Contenitore che scorre senza barra visibile (colonne di "Quando?"): lo scorrimento resta. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Segno grafico del tema che emette luce. */
 @utility mark-glow {
   filter: var(--glow-mark);
