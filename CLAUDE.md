@@ -3,6 +3,8 @@
 App di prenotazioni per un barber shop: PWA mobile per i clienti, area `/admin` web per titolare e barbieri.
 La specifica funzionale completa è in `docs/SPEC.md`: leggila prima di ogni nuova feature e consideratela la fonte di verità sulle regole di dominio.
 
+@AGENTS.md
+
 ## Stack
 - **Next.js** (App Router) + **TypeScript** strict
 - **Tailwind CSS** + componenti shadcn/ui
@@ -41,7 +43,8 @@ npm run test:e2e               # Playwright sulla build di produzione (next buil
 npm run test:e2e:dev           # Playwright sul dev server, per lo sviluppo (riusa un `npm run dev` già avviato)
 npx supabase start             # DB locale (Docker Desktop)
 npx supabase db reset          # riapplica migrazioni + seed
-npx supabase gen types typescript --local > src/lib/db/types.ts
+npm run test:db                # pgTAP (RLS, vincoli, funzioni): dopo un db reset e prima degli e2e, i cui dati rimasti possono farlo fallire
+npm run db:types               # rigenera e formatta src/lib/db/types.ts (la CI verifica che sia aggiornato)
 ```
 Prima di dichiarare finito un task: `lint`, `typecheck` e `test` devono passare. L'hook `Stop` lo verifica in automatico solo quando ci sono modifiche non committate in `src/`, `supabase/migrations/` o `supabase/seed.sql` (le cartelle dei test non contano: i test di accettazione nascono rossi). L'hook non lancia gli e2e: la suite completa sulla build di produzione (`npm run test:e2e`) si lancia a mano, in primo piano, prima di ogni push.
 L'hook `Stop` lancia lint, typecheck e Vitest in sequenza e si ferma al primo che fallisce; Vitest gira su 2 processi (`--maxWorkers=2`), perché con tutti i core i test unitari andavano in timeout sotto carico. Non lasciare suite di test lunghe (es. `test:e2e`) in background a fine turno: girerebbero insieme all'hook e saturerebbero la macchina (timeout di login negli e2e, test Vitest in timeout). Eseguile in primo piano, oppure aspetta che finiscano prima di chiudere il turno.
@@ -59,7 +62,11 @@ L'hook `Stop` lancia lint, typecheck e Vitest in sequenza e si ferma al primo ch
 - La `service_role` key si usa solo lato server ed Edge Functions; mai in codice client o variabili `NEXT_PUBLIC_*`.
 - Ogni server action valida l'input con Zod e ricontrolla il ruolo dell'utente.
 - Ogni route handler e ogni pagina di `/admin` chiama `requireRole`: il matcher del proxy esclude alcune estensioni (es. `.json`, `.js`, `.txt`) e il layout non viene rieseguito durante la navigazione, quindi nessuno dei due basta da solo.
-  - Eccezione approvata: `src/app/auth/account-eliminato/route.ts` (fetta 9b, ADR 016) non chiama `requireRole`. Espone solo `DELETE`, cancella solo il cookie flash `account_deleted` e non legge né scrive dati; dopo l'eliminazione dell'account non c'è una sessione da controllare.
+  - Eccezioni approvate, le sole che non chiamano `requireRole` (non aggiungerlo: si romperebbero login e pagina offline):
+    - `/auth/callback` (ADR 002): callback di login, l'utente non è ancora autenticato; il ruolo si verifica dopo lo scambio del codice.
+    - `/offline`, manifest e icone (ADR 009): pubblici, non leggono la sessione e non contengono dati personali.
+    - `/admin/login`: è la pagina di accesso dello staff, prima del login non c'è un ruolo da controllare.
+    - `/auth/account-eliminato` (`src/app/auth/account-eliminato/route.ts`, fetta 9b, ADR 016): espone solo `DELETE`, cancella solo il cookie flash `account_deleted` e non legge né scrive dati; dopo l'eliminazione dell'account non c'è una sessione da controllare.
 - Nessun segreto nel repo: usare `.env.local` (ignorato) e documentare le variabili in `.env.example`.
 - Niente `select *` (né `.select('*')` o `.select()` senza colonne) sulle tabelle con grant di colonna, oggi `barbers`: le colonne si elencano sempre in modo esplicito, altrimenti la query fallisce con "permission denied". Ogni nuova colonna su queste tabelle richiede un grant esplicito nella stessa migrazione.
 - Ogni migrazione che crea una funzione fa `revoke all ... from public, anon, authenticated` e poi concede solo i grant voluti (lo verifica un test pgTAP).

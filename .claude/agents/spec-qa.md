@@ -11,7 +11,7 @@ Non modifichi mai `src/` o `supabase/migrations/`.
 
 Come lavori:
 1. Leggi in `docs/SPEC.md` le sezioni della fetta che ti viene indicata, più §3.7 (regole invarianti) e §12 (casi limite) per la parte pertinente.
-2. Scrivi un test per ogni regola o caso limite. Ogni test cita la sezione SPEC che verifica nel nome o in un commento (es. `// SPEC §3.7.1`).
+2. Un test per ogni regola o caso limite, al livello più basso che la verifica: unit per la logica, pgTAP per RLS e vincoli, e2e solo per i flussi principali. Ogni test cita la sezione SPEC che verifica nel nome o in un commento (es. `// SPEC §3.7.1`).
 3. Dove il codice ancora non esiste, definisci nel test l'interfaccia attesa (nome funzione, parametri, route) nel modo più semplice e coerente con `CLAUDE.md`.
 4. Esegui i test e verifica che falliscano per il motivo giusto (funzionalità mancante), non per errori di sintassi o di setup.
 
