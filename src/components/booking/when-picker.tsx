@@ -163,6 +163,10 @@ export function WhenPicker({
   const chosenRef = useRef<string | null>(null);
   /** Ultimo giorno scritto nell'URL e annunciato. */
   const committedRef = useRef<string | null>(null);
+  /** La fila si sta muovendo: l'indirizzo ha ancora il giorno di prima. */
+  const movingRef = useRef(false);
+  /** Orario toccato, riepilogo in arrivo: replaceState farebbe annullare a Next la navigazione. */
+  const leavingRef = useRef(false);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const frame = useRef(0);
   /** Colonna più a sinistra a fila ferma: dopo un ridimensionamento torna al bordo con la stessa frazione. */
@@ -257,10 +261,12 @@ export function WhenPicker({
   /** Fila ferma: il giorno va nell'URL (senza nuove voci) e, se è cambiato, si annuncia. */
   const commit = useCallback(
     (date: string) => {
-      if (committedRef.current === date) return;
+      if (leavingRef.current || committedRef.current === date) return;
       const first = committedRef.current === null;
       committedRef.current = date;
-      window.history.replaceState(null, "", dayUrl(date));
+      // Durante l'idratazione Next non ha ancora sostituito replaceState: con null si perderebbe il suo stato
+      // e tornando indietro resterebbe il riepilogo. Dopo, null è giusto: lo stato lo ricopia Next.
+      window.history.replaceState(first && hydrated.current ? window.history.state : null, "", dayUrl(date));
       const entry = cacheRef.current[date];
       if (!first) {
         // Senza orari l'annuncio lo dice (le colonne mostrano "Nessun orario").
@@ -271,6 +277,21 @@ export function WhenPicker({
       if (!entry || entry.status === "error") request(date);
     },
     [dayUrl, request, t.dayAnnounce, t.dayAnnounceEmpty],
+  );
+
+  /**
+   * Orario toccato, subito prima della navigazione: a fila in movimento l'indirizzo prende ora il giorno
+   * dell'orario (è quello a cui torna "Indietro"), poi non cambia più fino a un nuovo gesto.
+   */
+  const leave = useCallback(
+    (date: string) => {
+      if (movingRef.current && committedRef.current !== date) {
+        committedRef.current = date;
+        window.history.replaceState(null, "", dayUrl(date));
+      }
+      leavingRef.current = true;
+    },
+    [dayUrl],
   );
 
   const settle = useCallback(() => {
@@ -286,6 +307,7 @@ export function WhenPicker({
       return;
     }
     const day = dayOfRow(el, layout, lockRef.current ?? chosenRef.current);
+    movingRef.current = false;
     lockRef.current = null;
     chosenRef.current = day;
     anchorRef.current = captureAnchor(layout, el.scrollLeft);
@@ -313,6 +335,7 @@ export function WhenPicker({
       const el = rowRef.current;
       const layout = layoutRef.current;
       if (!el || !layout || !row.includes(date)) return false;
+      leavingRef.current = false;
       lockRef.current = date;
       anchorRef.current = { day: date, barberIndex: 0, fraction: 0 };
       setSelected(date);
@@ -325,6 +348,7 @@ export function WhenPicker({
         settle();
         return true;
       }
+      movingRef.current = true;
       el.scrollTo({ left, behavior: smooth && !reduced ? "smooth" : "instant" });
       // Ripiego se lo scorrimento non parte o non finisce con un evento (per esempio già al limite).
       if (settleTimer.current) clearTimeout(settleTimer.current);
@@ -367,6 +391,7 @@ export function WhenPicker({
         startResize.current();
         return;
       }
+      movingRef.current = true;
       if (!frame.current) frame.current = requestAnimationFrame(update);
       // Con scrollend la fine la segna il browser (anche dopo uno scorrimento comandato già partito).
       if (hasScrollEnd()) {
@@ -380,15 +405,20 @@ export function WhenPicker({
     const release = () => {
       lockRef.current = null;
     };
+    // Solo il tocco: l'inerzia del trackpad manda eventi wheel anche dopo il clic su un orario.
+    const onPointerDown = () => {
+      leavingRef.current = false;
+      release();
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
     el.addEventListener("scrollend", settle);
-    el.addEventListener("pointerdown", release, { passive: true });
+    el.addEventListener("pointerdown", onPointerDown, { passive: true });
     el.addEventListener("wheel", release, { passive: true });
     el.addEventListener("keydown", release);
     return () => {
       el.removeEventListener("scroll", onScroll);
       el.removeEventListener("scrollend", settle);
-      el.removeEventListener("pointerdown", release);
+      el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("wheel", release);
       el.removeEventListener("keydown", release);
       if (frame.current) cancelAnimationFrame(frame.current);
@@ -557,6 +587,7 @@ export function WhenPicker({
                     preferredId={preferredId}
                     vertical={vertical}
                     dayUrl={dayUrl}
+                    onOpenSlot={() => leave(date)}
                     onSelectDay={(next) => {
                       // Il focus si sposta solo se la fila parte davvero verso quel giorno.
                       if (!scrollToDay(next)) return;
@@ -746,6 +777,7 @@ function BarberColumn({
   preferredId,
   vertical,
   dayUrl,
+  onOpenSlot,
   onSelectDay,
 }: {
   serviceId: string;
@@ -762,6 +794,8 @@ function BarberColumn({
   /** Scorrimento verticale da conservare durante una rotazione (WhenPicker). */
   vertical: VerticalMemory;
   dayUrl: (date: string) => string;
+  /** Orario di questa colonna toccato, prima che parta la navigazione al riepilogo. */
+  onOpenSlot: () => void;
   onSelectDay: (date: string) => void;
 }) {
   const t = it.booking.when;
@@ -800,7 +834,7 @@ function BarberColumn({
     return () => observer.disconnect();
   }, [updateMoreBelow, slots, entry?.status]);
 
-  const slotProps = { serviceId, timezone, barber, preferredId, appear };
+  const slotProps = { serviceId, timezone, barber, preferredId, appear, onOpenSlot };
 
   return (
     <section
@@ -951,6 +985,7 @@ function SlotList({
   barber,
   preferredId,
   appear,
+  onOpenSlot,
 }: {
   slots: string[];
   /** Posizione del primo orario nella colonna, per la comparsa in sequenza. */
@@ -960,6 +995,7 @@ function SlotList({
   barber: WhenBarber;
   preferredId: string | null;
   appear: boolean;
+  onOpenSlot: () => void;
 }) {
   if (slots.length === 0) return null;
   return (
@@ -979,6 +1015,8 @@ function SlotList({
               // Gli orari sono decine, ognuno con il suo URL: niente prefetch (ognuno passerebbe dal
               // proxy). Il riscontro al tocco lo dà il segno d'attesa nello slot (LinkPending).
               prefetch={false}
+              // Non scatta con Ctrl, Cmd, Shift o Alt: lì l'orario si apre altrove e questa pagina resta.
+              onNavigate={onOpenSlot}
               aria-label={fillText(it.booking.when.slotLabel, { time, barber: barber.name })}
               className="glow-hover relative flex h-11 items-center justify-center rounded-control border border-control-rest bg-surface-control text-sm font-medium tabular-nums hover:border-ink hover:bg-ink hover:text-surface focus-visible:border-ink active:border-ink active:bg-ink active:text-surface"
             >
