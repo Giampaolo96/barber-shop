@@ -264,7 +264,9 @@ export function WhenPicker({
       if (leavingRef.current || committedRef.current === date) return;
       const first = committedRef.current === null;
       committedRef.current = date;
-      window.history.replaceState(null, "", dayUrl(date));
+      // Durante l'idratazione Next non ha ancora sostituito replaceState: con null si perderebbe il suo stato
+      // e tornando indietro resterebbe il riepilogo. Dopo, null è giusto: lo stato lo ricopia Next.
+      window.history.replaceState(first && hydrated.current ? window.history.state : null, "", dayUrl(date));
       const entry = cacheRef.current[date];
       if (!first) {
         // Senza orari l'annuncio lo dice (le colonne mostrano "Nessun orario").
